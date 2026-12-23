@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Solmara Drive</title>
+<meta name="theme-color" content="#0a0f14">
+<meta name="description" content="Solmara Drive: a procedural open-world driving city in the browser. Courier runs, traffic, rain.">
+<link rel="manifest" href="./manifest.json">
+<style>html,body{margin:0;height:100%;background:#0a0f14;overflow:hidden}#stage{position:fixed;inset:0}</style>
+</head>
+<body>
+<div id="stage"></div>
+<script type="module">
+import { createGame } from './game.js';
+window.__SOLMARA = null;
+const game = createGame(document.getElementById('stage'), {});
+window.__SOLMARA_GAME = game;
+</script>
+</body>
+</html>

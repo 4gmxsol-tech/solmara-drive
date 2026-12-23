@@ -1,0 +1,11 @@
+{
+  "name": "Solmara Drive",
+  "short_name": "Solmara",
+  "description": "A procedural open-world driving city in the browser.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0a0f14",
+  "theme_color": "#0a0f14",
+  "icons": []
+}
