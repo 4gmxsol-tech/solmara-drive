@@ -8,21 +8,21 @@ export const CAR_PRESETS = {
         power: 340, torque: 460, redline: 7600, idle: 850, gears: [3.9, 2.4, 1.7, 1.28, 1.0, 0.82], finalDrive: 3.6,
         topSpeed: 268, brakeForce: 15200, drag: 0.36, downforce: 0.6, steerLock: 0.58, gripF: 1.24, gripR: 1.16,
         handbrakeGrip: 0.42, wheelRadius: 0.34, drive: 'rwd', paint: '#1f7d8a', accent: '#0d3b41',
-        shell: [1.0, 0.97, 1.0], blurb: 'Quickest off the line. The tail steps out if you ask it to.'
+        shell: [1.0, 0.97, 1.0], price: 0, blurb: 'Quickest off the line. The tail steps out if you ask it to.'
     },
     sedan: {
         name: 'Meridian 400', cls: 'Luxury sedan', mass: 1780, wheelbase: 2.95, track: 1.62, cg: 0.48,
         power: 265, torque: 400, redline: 6500, idle: 700, gears: [3.1, 2.0, 1.45, 1.1, 0.86, 0.7], finalDrive: 3.2,
         topSpeed: 235, brakeForce: 16000, drag: 0.33, downforce: 0.58, steerLock: 0.5, gripF: 1.54, gripR: 1.56,
         handbrakeGrip: 0.62, wheelRadius: 0.36, drive: 'awd', paint: '#dcd8ce', accent: '#8d8a80',
-        shell: [1.03, 1.05, 1.05], blurb: 'Steadiest through the corners. All-wheel drive holds the line.'
+        shell: [1.03, 1.05, 1.05], price: 0, blurb: 'Steadiest through the corners. All-wheel drive holds the line.'
     },
     hatch: {
         name: 'Cirra GT', cls: 'Hot hatch', mass: 1190, wheelbase: 2.48, track: 1.56, cg: 0.45,
         power: 252, torque: 380, redline: 7200, idle: 800, gears: [3.6, 2.3, 1.65, 1.24, 1.0, 0.84], finalDrive: 3.9,
         topSpeed: 238, brakeForce: 14600, drag: 0.38, downforce: 0.45, steerLock: 0.62, gripF: 1.36, gripR: 1.16,
         handbrakeGrip: 0.5, wheelRadius: 0.32, drive: 'fwd', paint: '#d9642a', accent: '#7a3413',
-        shell: [0.97, 1.04, 0.9], blurb: 'Lightest of the three. Turns in hard and loves tight streets.'
+        shell: [0.97, 1.04, 0.9], price: 2400, blurb: 'Lightest of the three. Turns in hard and loves tight streets.'
     }
 };
 

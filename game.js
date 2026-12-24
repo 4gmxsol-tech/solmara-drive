@@ -280,6 +280,9 @@ export function createGame(root, options = {}) {
     missions.best = Math.max(0, savedGame.best | 0);
 
     let carKey = (savedGame.car && CAR_PRESETS[savedGame.car]) ? savedGame.car : 'coupe';
+    let owned = Array.isArray(savedGame.owned) ? savedGame.owned.filter((k) => CAR_PRESETS[k]) : [];
+    // anyone who was already driving a paid car keeps it: they picked it before it had a price
+    if (CAR_PRESETS[carKey] && CAR_PRESETS[carKey].price > 0 && owned.indexOf(carKey) < 0) owned.push(carKey);
     let preset = CAR_PRESETS[carKey];
     let carMesh = buildCarMesh(preset);
     scene.add(carMesh.group);
@@ -462,18 +465,39 @@ export function createGame(root, options = {}) {
 
     hud.querySelectorAll('[data-hold]').forEach(el => pointerHold(el, el.dataset.hold));
 
+    let garageNote = '';
+    function ownsCar(key) { const p = CAR_PRESETS[key]; return !!p && (!p.price || owned.indexOf(key) >= 0); }
+
     function openGarage() {
         audio.init();
         const rows = Object.entries(CAR_PRESETS).map(([key, p]) => {
             const line = `${p.cls} · ${p.power} hp · ${p.drive.toUpperCase()}${key === carKey ? ' · driving now' : ''}`;
             const blurb = p.blurb ? `${line} — ${p.blurb}` : line;
+            if (!ownsCar(key)) {
+                const short = Math.max(0, p.price - missions.money);
+                const tag = short > 0 ? `Locked · ${p.price} cr · ${short} cr to go` : `Buy for ${p.price} cr`;
+                return [`${p.name} · ${p.price} cr`, () => {
+                    if (missions.money < p.price) {
+                        garageNote = `You need ${short} more credits for the ${p.name}. Another ${Math.ceil(short / 150)} deliveries should do it.`;
+                        openGarage();
+                        return;
+                    }
+                    missions.money -= p.price;
+                    owned.push(key);
+                    garageNote = `Bought the ${p.name} for ${p.price} cr.`;
+                    spawnCar(key, car.pos.x, car.pos.z, car.yaw);
+                    persist();
+                    openGarage();
+                }, `${blurb} ${tag}.`];
+            }
             return [`${p.name}`, () => {
                 if (key !== carKey) { spawnCar(key, car.pos.x, car.pos.z, car.yaw); persist(); }
                 hideOverlay();
             }, blurb];
         });
         rows.push(['Close', hideOverlay]);
-        showOverlay('Garage', 'Three cars in the garage. Pick one and it stays picked.', rows);
+        const body = garageNote || 'Three cars in the garage. Two are yours from the start; the Cirra GT is earned with credits from deliveries.';
+        showOverlay('Garage', body, rows);
     }
     hud.querySelector('[data-garage]').addEventListener('click', (e) => { e.preventDefault(); openGarage(); });
 
@@ -802,16 +826,18 @@ export function createGame(root, options = {}) {
     let savedMoney = missions.money, savedStreak = missions.streak, savedTime = timeIndex, savedRain = rainTarget > 0.5;
     let savedTut = !!savedGame.tutorial;
     let savedCar = carKey;
+    let savedOwned = owned.slice().sort().join(',');
     function persist() {
         const rainOn = rainTarget > 0.5;
         const tutDone = !!(missions.tutorialDone || savedGame.tutorial);
-        if (missions.money === savedMoney && missions.streak === savedStreak && timeIndex === savedTime && rainOn === savedRain && tutDone === savedTut && carKey === savedCar) return;
-        savedTut = tutDone; savedCar = carKey;
+        const ownedKey = owned.slice().sort().join(',');
+        if (missions.money === savedMoney && missions.streak === savedStreak && timeIndex === savedTime && rainOn === savedRain && tutDone === savedTut && carKey === savedCar && ownedKey === savedOwned) return;
+        savedTut = tutDone; savedCar = carKey; savedOwned = ownedKey;
         savedMoney = missions.money; savedStreak = missions.streak; savedTime = timeIndex; savedRain = rainOn;
         store(SAVE_KEY, {
             v: 1, money: missions.money, streak: missions.streak,
             best: Math.max(missions.best || 0, missions.streak), time: timeIndex, rain: rainOn,
-            tutorial: !!(missions.tutorialDone || savedGame.tutorial), car: carKey
+            tutorial: !!(missions.tutorialDone || savedGame.tutorial), car: carKey, owned: owned.slice()
         });
     }
 
@@ -932,7 +958,7 @@ export function createGame(root, options = {}) {
     const api = {
         get ready() { return started; },
         get car() { return car; }, city, renderer, scene, camera, input, audio, traffic, missions, skids, dust, rain, refreshEnvProbe, setRain, applyTime,
-        get carKey() { return carKey; }, spawnCar,
+        get carKey() { return carKey; }, get owned() { return owned.slice(); }, ownsCar, openGarage, spawnCar,
         setRainInstant(v) { rainAmount = v; rainTarget = v; const chip = hud.querySelector('[data-weather]'); chip.textContent = v > 0.5 ? 'Rain' : 'Clear'; chip.classList.toggle('is-on', v > 0.5); applyWeather(1 / 60); },
         setTimeOfDay(i) { applyTime(i); },
         save: { canSave, key: SAVE_KEY, read: () => store(SAVE_KEY), write: (o) => store(SAVE_KEY, o), clear: () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} } },
