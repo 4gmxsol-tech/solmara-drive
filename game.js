@@ -890,7 +890,8 @@ export function createGame(root, options = {}) {
             setTimeout(() => { if (loading.parentNode) loading.remove(); }, 460);
             setTimeout(() => { hintEl.style.opacity = '0'; }, 9000);
             started = true;
-            if (savedGame.tutorial) missions.start(car.pos);
+            const returning = savedGame.tutorial || (savedGame.money | 0) > 0 || (savedGame.best | 0) > 0;
+            if (returning) missions.start(car.pos);
             else missions.startTutorial(car.pos);
             if (!canSave) { missions.toast = 'This preview cannot save progress'; missions.toastTime = 9; }
             else if (missions.money > 0) { missions.toast = `Welcome back · ${missions.money} cr`; missions.toastTime = 5; }
