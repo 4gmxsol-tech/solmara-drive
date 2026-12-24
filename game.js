@@ -100,6 +100,9 @@ const CSS = `
 .sd-overlay h2 { margin: 0 0 6px; font-size: 19px; letter-spacing: 0.02em; font-weight: 620; }
 .sd-overlay p { margin: 0 0 14px; font-size: 12px; color: #b9ccd1; line-height: 1.5; }
 .sd-overlay-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.sd-overlay-actions.is-stack { flex-direction: column; align-items: stretch; gap: 6px; width: 100%; max-width: 330px; margin: 0 auto; }
+.sd-cta.is-stack { display: block; text-align: left; padding: 9px 13px; line-height: 1.25; }
+.sd-cta-sub { display: block; font-size: 10.5px; font-weight: 400; opacity: 0.78; margin-top: 2px; letter-spacing: 0; }
 .sd-cta { pointer-events: auto; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid rgba(111,215,201,0.5);
   background: rgba(111,215,201,0.16); color: #eafffb; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; }
 .sd-cta.sd-ghost { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.2); color: #dfeaec; }
@@ -462,14 +465,15 @@ export function createGame(root, options = {}) {
     function openGarage() {
         audio.init();
         const rows = Object.entries(CAR_PRESETS).map(([key, p]) => {
-            const power = `${p.power} hp · ${p.topSpeed} km/h · ${p.drive.toUpperCase()}`;
-            return [`${p.name}${key === carKey ? ' · driving' : ''}`, () => {
+            const line = `${p.cls} · ${p.power} hp · ${p.drive.toUpperCase()}${key === carKey ? ' · driving now' : ''}`;
+            const blurb = p.blurb ? `${line} — ${p.blurb}` : line;
+            return [`${p.name}`, () => {
                 if (key !== carKey) { spawnCar(key, car.pos.x, car.pos.z, car.yaw); persist(); }
                 hideOverlay();
-            }];
+            }, blurb];
         });
         rows.push(['Close', hideOverlay]);
-        showOverlay('Garage', 'Two cars in the garage. Pick one and it stays picked.', rows);
+        showOverlay('Garage', 'Three cars in the garage. Pick one and it stays picked.', rows);
     }
     hud.querySelector('[data-garage]').addEventListener('click', (e) => { e.preventDefault(); openGarage(); });
 
@@ -546,9 +550,20 @@ export function createGame(root, options = {}) {
         el.querySelector('h2').textContent = title;
         el.querySelector('p').textContent = body;
         const row = el.querySelector('.sd-overlay-actions');
-        for (const [label, fn] of actions) {
+        const stacked = actions.some((a) => a[2]);
+        if (stacked) row.classList.add('is-stack');
+        for (const [label, fn, sub] of actions) {
             const b = document.createElement('button');
-            b.type = 'button'; b.className = 'sd-cta'; b.textContent = label;
+            b.type = 'button'; b.className = 'sd-cta' + (stacked ? ' is-stack' : '');
+            const strong = document.createElement('span');
+            strong.textContent = label;
+            b.appendChild(strong);
+            if (sub) {
+                const small = document.createElement('span');
+                small.className = 'sd-cta-sub';
+                small.textContent = sub;
+                b.appendChild(small);
+            }
             b.addEventListener('click', fn);
             row.appendChild(b);
         }

@@ -4,16 +4,25 @@ import { clamp, damp, makeCanvas } from './core.js';
 
 export const CAR_PRESETS = {
     coupe: {
-        name: 'Vantis RS', cls: 'Sports coupe', mass: 1420, wheelbase: 2.62, track: 1.58, cg: 0.46,
-        power: 315, torque: 420, redline: 7600, idle: 850, gears: [3.4, 2.2, 1.6, 1.22, 0.98, 0.8], finalDrive: 3.6,
-        topSpeed: 265, brakeForce: 15200, drag: 0.36, downforce: 0.6, steerLock: 0.58, gripF: 1.32, gripR: 1.34,
-        handbrakeGrip: 0.42, wheelRadius: 0.34, drive: 'rwd', paint: '#1f7d8a', accent: '#0d3b41'
+        name: 'Vantis RS', cls: 'Sports coupe', mass: 1380, wheelbase: 2.62, track: 1.58, cg: 0.46,
+        power: 340, torque: 460, redline: 7600, idle: 850, gears: [3.9, 2.4, 1.7, 1.28, 1.0, 0.82], finalDrive: 3.6,
+        topSpeed: 268, brakeForce: 15200, drag: 0.36, downforce: 0.6, steerLock: 0.58, gripF: 1.24, gripR: 1.16,
+        handbrakeGrip: 0.42, wheelRadius: 0.34, drive: 'rwd', paint: '#1f7d8a', accent: '#0d3b41',
+        shell: [1.0, 0.97, 1.0], blurb: 'Quickest off the line. The tail steps out if you ask it to.'
     },
     sedan: {
-        name: 'Meridian 400', cls: 'Luxury sedan', mass: 1780, wheelbase: 2.95, track: 1.62, cg: 0.52,
+        name: 'Meridian 400', cls: 'Luxury sedan', mass: 1780, wheelbase: 2.95, track: 1.62, cg: 0.48,
         power: 265, torque: 400, redline: 6500, idle: 700, gears: [3.1, 2.0, 1.45, 1.1, 0.86, 0.7], finalDrive: 3.2,
-        topSpeed: 235, brakeForce: 16000, drag: 0.33, downforce: 0.25, steerLock: 0.55, gripF: 1.18, gripR: 1.2,
-        handbrakeGrip: 0.5, wheelRadius: 0.36, drive: 'awd', paint: '#dcd8ce', accent: '#8d8a80'
+        topSpeed: 235, brakeForce: 16000, drag: 0.33, downforce: 0.58, steerLock: 0.5, gripF: 1.54, gripR: 1.56,
+        handbrakeGrip: 0.62, wheelRadius: 0.36, drive: 'awd', paint: '#dcd8ce', accent: '#8d8a80',
+        shell: [1.03, 1.05, 1.05], blurb: 'Steadiest through the corners. All-wheel drive holds the line.'
+    },
+    hatch: {
+        name: 'Cirra GT', cls: 'Hot hatch', mass: 1190, wheelbase: 2.48, track: 1.56, cg: 0.45,
+        power: 252, torque: 380, redline: 7200, idle: 800, gears: [3.6, 2.3, 1.65, 1.24, 1.0, 0.84], finalDrive: 3.9,
+        topSpeed: 238, brakeForce: 14600, drag: 0.38, downforce: 0.45, steerLock: 0.62, gripF: 1.36, gripR: 1.16,
+        handbrakeGrip: 0.5, wheelRadius: 0.32, drive: 'fwd', paint: '#d9642a', accent: '#7a3413',
+        shell: [0.97, 1.04, 0.9], blurb: 'Lightest of the three. Turns in hard and loves tight streets.'
     }
 };
 
@@ -96,9 +105,11 @@ export function buildCarMesh(preset) {
     }
     bp.needsUpdate = true;
     bodyGeo.computeVertexNormals();
+    const shell = new THREE.Group();
+    g.add(shell);
     const body = new THREE.Mesh(bodyGeo, paint);
     body.castShadow = true; body.receiveShadow = true;
-    g.add(body);
+    shell.add(body);
 
     const cabShape = new THREE.Shape();
     const C = [[-0.78, 1.02], [-0.60, 1.28], [0.06, 1.32], [0.58, 1.20], [1.02, 1.00]];
@@ -110,12 +121,12 @@ export function buildCarMesh(preset) {
     cabGeo.rotateY(-Math.PI / 2);
     const cabin = new THREE.Mesh(cabGeo, glass);
     cabin.castShadow = false;
-    g.add(cabin);
+    shell.add(cabin);
 
     const roof = new THREE.Mesh(new THREE.BoxGeometry(W - 0.52, 0.06, 0.72), paint);
     roof.position.set(0, 1.31, -0.22);
     roof.castShadow = true;
-    g.add(roof);
+    shell.add(roof);
 
     for (const side of [-1, 1]) {
         const a = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.34, 0.1), trim);
@@ -179,6 +190,9 @@ export function buildCarMesh(preset) {
     plateR.position.set(0, 0.55, -2.22);
     plateR.rotation.y = Math.PI;
     g.add(plateR);
+
+    const sh = preset.shell || [1, 1, 1];
+    shell.scale.set(sh[0], sh[1], sh[2]);
 
     const wheels = [];
     const R = preset.wheelRadius;
