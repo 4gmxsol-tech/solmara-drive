@@ -131,6 +131,8 @@ const CSS = `
   .sd-hint { display: none; }
   .sd-mission { top: 84px; font-size: 10px; padding: 4px 9px; }
   .sd-coach { top: 112px; font-size: 12px; padding: 6px 11px; }
+  .sd-chip[data-car] { display: none; }
+  .sd-chips { flex-wrap: nowrap; }
   .sd-btn { height: 26px; font-size: 9px; min-width: 34px; padding: 0 6px; letter-spacing: 0; }
   .sd-speed { font-size: 23px; }
   .sd-speedo { padding: 5px 8px; gap: 5px; }
@@ -170,6 +172,8 @@ export function createGame(root, options = {}) {
             <button class="sd-chip sd-chip-btn" data-weather type="button">Clear</button>
             <button class="sd-chip sd-chip-btn" data-timebtn type="button">Golden hour</button>
             <span class="sd-chip" data-money>0 cr</span>
+            <button class="sd-chip sd-chip-btn" data-garage type="button">GARAGE</button>
+            <span class="sd-chip" data-car>Vantis RS</span>
             <span class="sd-chip" data-camera>Chase</span>
           </div>
         </div>
@@ -272,11 +276,26 @@ export function createGame(root, options = {}) {
     missions.streak = Math.max(0, savedGame.streak | 0);
     missions.best = Math.max(0, savedGame.best | 0);
 
-    const preset = CAR_PRESETS.coupe;
-    const carMesh = buildCarMesh(preset);
+    let carKey = (savedGame.car && CAR_PRESETS[savedGame.car]) ? savedGame.car : 'coupe';
+    let preset = CAR_PRESETS[carKey];
+    let carMesh = buildCarMesh(preset);
     scene.add(carMesh.group);
-    const car = new Vehicle(preset, carMesh);
+    let car = new Vehicle(preset, carMesh);
     car.reset(-46, -3.4, Math.PI / 2);
+
+    function spawnCar(key, x, z, yaw) {
+        if (!CAR_PRESETS[key]) key = 'coupe';
+        scene.remove(carMesh.group);
+        carKey = key;
+        preset = CAR_PRESETS[key];
+        carMesh = buildCarMesh(preset);
+        scene.add(carMesh.group);
+        car = new Vehicle(preset, carMesh);
+        car.reset(x, z, yaw);
+        car.syncMesh();
+        updateCamera(0.016);
+        updateHud();
+    }
 
     const skids = new SkidMarks(scene, 900);
     const dust = new Dust(scene, 220);
@@ -418,6 +437,7 @@ export function createGame(root, options = {}) {
         else if (k === 'h') audio.horn(true);
         else if (k === 't') applyTime(timeIndex + 1);
         else if (k === 'k') toggleRain();
+        else if (k === 'g') { openGarage(); }
         else if (k === 'f') { if (missions.state === 'active') { missions.money += 0; } else { missions.retry(car.pos); } }
     }
     function keyUp(e) {
@@ -438,6 +458,20 @@ export function createGame(root, options = {}) {
     }
 
     hud.querySelectorAll('[data-hold]').forEach(el => pointerHold(el, el.dataset.hold));
+
+    function openGarage() {
+        audio.init();
+        const rows = Object.entries(CAR_PRESETS).map(([key, p]) => {
+            const power = `${p.power} hp · ${p.topSpeed} km/h · ${p.drive.toUpperCase()}`;
+            return [`${p.name}${key === carKey ? ' · driving' : ''}`, () => {
+                if (key !== carKey) { spawnCar(key, car.pos.x, car.pos.z, car.yaw); persist(); }
+                hideOverlay();
+            }];
+        });
+        rows.push(['Close', hideOverlay]);
+        showOverlay('Garage', 'Two cars in the garage. Pick one and it stays picked.', rows);
+    }
+    hud.querySelector('[data-garage]').addEventListener('click', (e) => { e.preventDefault(); openGarage(); });
 
     hud.querySelector('[data-weather]').addEventListener('click', (e) => { e.preventDefault(); toggleRain(); });
     hud.querySelector('[data-timebtn]').addEventListener('click', (e) => { e.preventDefault(); audio.init(); applyTime(timeIndex + 1); });
@@ -752,16 +786,17 @@ export function createGame(root, options = {}) {
     let missionOverlayShown = false;
     let savedMoney = missions.money, savedStreak = missions.streak, savedTime = timeIndex, savedRain = rainTarget > 0.5;
     let savedTut = !!savedGame.tutorial;
+    let savedCar = carKey;
     function persist() {
         const rainOn = rainTarget > 0.5;
         const tutDone = !!(missions.tutorialDone || savedGame.tutorial);
-        if (missions.money === savedMoney && missions.streak === savedStreak && timeIndex === savedTime && rainOn === savedRain && tutDone === savedTut) return;
-        savedTut = tutDone;
+        if (missions.money === savedMoney && missions.streak === savedStreak && timeIndex === savedTime && rainOn === savedRain && tutDone === savedTut && carKey === savedCar) return;
+        savedTut = tutDone; savedCar = carKey;
         savedMoney = missions.money; savedStreak = missions.streak; savedTime = timeIndex; savedRain = rainOn;
         store(SAVE_KEY, {
             v: 1, money: missions.money, streak: missions.streak,
             best: Math.max(missions.best || 0, missions.streak), time: timeIndex, rain: rainOn,
-            tutorial: !!(missions.tutorialDone || savedGame.tutorial)
+            tutorial: !!(missions.tutorialDone || savedGame.tutorial), car: carKey
         });
     }
 
@@ -780,6 +815,8 @@ export function createGame(root, options = {}) {
             compass.style.transform = `rotate(${(-rel * 180) / Math.PI}deg)`;
         }
         hud.querySelector('[data-money]').textContent = `${missions.money} cr`;
+        const carChip = hud.querySelector('[data-car]');
+        if (carChip) carChip.textContent = preset.name;
         const coachEl = hud.querySelector('[data-coach]');
         const coach = missions.coachText(car, input);
         if (coach) { coachEl.innerHTML = coach; coachEl.hidden = false; } else if (!coachEl.hidden) { coachEl.hidden = true; }
@@ -878,7 +915,8 @@ export function createGame(root, options = {}) {
 
     const api = {
         get ready() { return started; },
-        car, city, renderer, scene, camera, input, audio, traffic, missions, skids, dust, rain, refreshEnvProbe, setRain, applyTime,
+        get car() { return car; }, city, renderer, scene, camera, input, audio, traffic, missions, skids, dust, rain, refreshEnvProbe, setRain, applyTime,
+        get carKey() { return carKey; }, spawnCar,
         setRainInstant(v) { rainAmount = v; rainTarget = v; const chip = hud.querySelector('[data-weather]'); chip.textContent = v > 0.5 ? 'Rain' : 'Clear'; chip.classList.toggle('is-on', v > 0.5); applyWeather(1 / 60); },
         setTimeOfDay(i) { applyTime(i); },
         save: { canSave, key: SAVE_KEY, read: () => store(SAVE_KEY), write: (o) => store(SAVE_KEY, o), clear: () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} } },
@@ -909,6 +947,7 @@ export function createGame(root, options = {}) {
                 damage: car.damage, fps, scale: renderScale, quality: quality.name,
                 calls: renderer.info.render.calls, tris: renderer.info.render.triangles,
                 traffic: traffic.cars.length, peds: traffic.peds.length, mainGreen: traffic.mainGreen,
+                car: carKey, carName: preset.name,
                 time: TIME_PRESETS[timeIndex].name, weather: rainTarget > 0.5 ? 'Rain' : 'Clear', rainAmount, mission: missions.hudText(), money: missions.money, missionState: missions.state
             };
         },
