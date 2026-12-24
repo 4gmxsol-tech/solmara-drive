@@ -86,6 +86,11 @@ const CSS = `
   font-size: 11px; letter-spacing: 0.03em; color: #eaf7f4; backdrop-filter: blur(6px); white-space: nowrap; }
 .sd-compass { color: #6fe6d4; font-size: 12px; transition: transform 120ms linear; display: inline-block; }
 .sd-mission.is-failed { border-color: rgba(255,120,110,0.5); color: #ffd9d4; }
+.sd-coach { position: absolute; top: 46px; left: 50%; transform: translateX(-50%); padding: 7px 14px; border-radius: 999px;
+  background: rgba(9,24,26,0.78); border: 1px solid rgba(111,215,201,0.55); color: #dffff8; font-size: 13px; letter-spacing: 0.02em;
+  white-space: nowrap; box-shadow: 0 6px 20px rgba(0,0,0,0.35); animation: sdCoach 1.6s ease-in-out infinite; }
+.sd-coach b { color: #7ff0dd; }
+@keyframes sdCoach { 0%,100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-3px); } }
 .sd-hint { position: absolute; left: 50%; transform: translateX(-50%); bottom: 88px; font-size: 11px; color: #cfe0e3;
   background: rgba(9,17,22,0.5); padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.1);
   transition: opacity 600ms ease; white-space: nowrap; }
@@ -125,6 +130,7 @@ const CSS = `
   .sd-minimap { width: 68px; height: 68px; }
   .sd-hint { display: none; }
   .sd-mission { top: 84px; font-size: 10px; padding: 4px 9px; }
+  .sd-coach { top: 112px; font-size: 12px; padding: 6px 11px; }
   .sd-btn { height: 26px; font-size: 9px; min-width: 34px; padding: 0 6px; letter-spacing: 0; }
   .sd-speed { font-size: 23px; }
   .sd-speedo { padding: 5px 8px; gap: 5px; }
@@ -190,6 +196,7 @@ export function createGame(root, options = {}) {
         <div class="sd-compass" data-compass>&#9650;</div>
         <span data-missiontext>Courier run ready</span>
       </div>
+      <div class="sd-coach" data-coach hidden></div>
       <div class="sd-hint" data-hint>Hold &#9664; &#9654; to steer, &#9650; &#9660; to drive. Keyboard: W A S D, space to drift.</div>
     `;
     root.appendChild(hud);
@@ -744,13 +751,17 @@ export function createGame(root, options = {}) {
 
     let missionOverlayShown = false;
     let savedMoney = missions.money, savedStreak = missions.streak, savedTime = timeIndex, savedRain = rainTarget > 0.5;
+    let savedTut = !!savedGame.tutorial;
     function persist() {
         const rainOn = rainTarget > 0.5;
-        if (missions.money === savedMoney && missions.streak === savedStreak && timeIndex === savedTime && rainOn === savedRain) return;
+        const tutDone = !!(missions.tutorialDone || savedGame.tutorial);
+        if (missions.money === savedMoney && missions.streak === savedStreak && timeIndex === savedTime && rainOn === savedRain && tutDone === savedTut) return;
+        savedTut = tutDone;
         savedMoney = missions.money; savedStreak = missions.streak; savedTime = timeIndex; savedRain = rainOn;
         store(SAVE_KEY, {
             v: 1, money: missions.money, streak: missions.streak,
-            best: Math.max(missions.best || 0, missions.streak), time: timeIndex, rain: rainOn
+            best: Math.max(missions.best || 0, missions.streak), time: timeIndex, rain: rainOn,
+            tutorial: !!(missions.tutorialDone || savedGame.tutorial)
         });
     }
 
@@ -769,6 +780,9 @@ export function createGame(root, options = {}) {
             compass.style.transform = `rotate(${(-rel * 180) / Math.PI}deg)`;
         }
         hud.querySelector('[data-money]').textContent = `${missions.money} cr`;
+        const coachEl = hud.querySelector('[data-coach]');
+        const coach = missions.coachText(car, input);
+        if (coach) { coachEl.innerHTML = coach; coachEl.hidden = false; } else if (!coachEl.hidden) { coachEl.hidden = true; }
         if (missions.state === 'failed' && !missionOverlayShown) {
             missionOverlayShown = true;
             showOverlay('Run failed', 'The clock ran out before the drop. The car is fine; the cargo is late.', [
@@ -839,7 +853,8 @@ export function createGame(root, options = {}) {
             setTimeout(() => { if (loading.parentNode) loading.remove(); }, 460);
             setTimeout(() => { hintEl.style.opacity = '0'; }, 9000);
             started = true;
-            missions.start(car.pos);
+            if (savedGame.tutorial) missions.start(car.pos);
+            else missions.startTutorial(car.pos);
             if (!canSave) { missions.toast = 'This preview cannot save progress'; missions.toastTime = 9; }
             else if (missions.money > 0) { missions.toast = `Welcome back · ${missions.money} cr`; missions.toastTime = 5; }
             return;

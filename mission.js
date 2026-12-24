@@ -53,6 +53,30 @@ export class Missions {
         }
     }
 
+    startTutorial(carPos) {
+        // first run only: a short hop straight down the avenue so the loop finishes before the player gets bored
+        const tx = Math.round((carPos.x + 115) / 10) * 10;
+        this.target = { x: tx, z: 0 };
+        this.group.position.set(tx, 0, 0);
+        this.distance = Math.hypot(tx - carPos.x, 0 - carPos.z);
+        this.timeLimit = 60;
+        this.timeLeft = 60;
+        this.reward = 80;
+        this.tutorial = { step: 0 };
+        this.state = 'active';
+        this.group.visible = true;
+        return this.target;
+    }
+
+    coachText(car, input) {
+        if (!this.tutorial || this.state !== 'active') return '';
+        const t = this.tutorial;
+        if (t.step === 0 && car.speedKmh > 10) t.step = 1;
+        if (t.step === 1 && (Math.abs(input.steer) > 0.15 || this.distance < 85)) t.step = 2;
+        if (t.step === 2 && this.distance < 34) t.step = 3;
+        return ['Hold &#9650; to drive', 'Steer with &#9664; &#9654;', 'Follow the teal beacon', 'Drive into the ring'][t.step];
+    }
+
     start(carPos) {
         this.pickTarget(carPos);
         this.state = 'active';
@@ -93,6 +117,7 @@ export class Missions {
         if (d < 9) {
             this.money += this.reward;
             this.streak += 1;
+            if (this.tutorial) { this.tutorial = null; this.tutorialDone = true; }
             this.best = Math.max(this.best || 0, this.streak);
             this.toast = `Delivered · +${this.reward} cr`;
             this.toastTime = 2.6;
