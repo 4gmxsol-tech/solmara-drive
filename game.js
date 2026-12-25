@@ -655,7 +655,9 @@ export function createGame(root, options = {}) {
     const camLook = new THREE.Vector3(car.pos.x, 1, car.pos.z);
     let shake = 0;
 
+    let frozenCam = false;
     function updateCamera(dt) {
+        if (frozenCam) return;
         const speed = car.speed;
         const fwdX = Math.sin(car.yaw), fwdZ = Math.cos(car.yaw);
         let dist = 7.2 + speed * 0.045;
@@ -958,6 +960,15 @@ export function createGame(root, options = {}) {
     const api = {
         get ready() { return started; },
         get car() { return car; }, city, renderer, scene, camera, input, audio, traffic, missions, skids, dust, rain, refreshEnvProbe, setRain, applyTime,
+        previewCar(key, angleDeg = 0, dist = 7.5, height = 2.1) {
+            spawnCar(key, car.pos.x, car.pos.z, car.yaw);
+            const a = car.yaw + Math.PI + (angleDeg * Math.PI) / 180;
+            camera.position.set(car.pos.x + Math.sin(a) * dist, height, car.pos.z + Math.cos(a) * dist);
+            camera.lookAt(car.pos.x, 0.85, car.pos.z);
+            frozenCam = true;
+            renderFrame(0.016);
+        },
+        releaseCamera() { frozenCam = false; },
         get carKey() { return carKey; }, get owned() { return owned.slice(); }, ownsCar, openGarage, spawnCar,
         setRainInstant(v) { rainAmount = v; rainTarget = v; const chip = hud.querySelector('[data-weather]'); chip.textContent = v > 0.5 ? 'Rain' : 'Clear'; chip.classList.toggle('is-on', v > 0.5); applyWeather(1 / 60); },
         setTimeOfDay(i) { applyTime(i); },
